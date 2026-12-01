@@ -101,6 +101,9 @@ class HistoryStore:
         # process's write lock.
         db = sqlite3.connect(target, timeout=2.0, isolation_level=None,
                              check_same_thread=False)
+        # A deleted line (a mistyped password) is overwritten in the file,
+        # not left in a free page for anyone reading the file to find.
+        db.execute("PRAGMA secure_delete = ON")
         db.executescript(_SCHEMA)
         return db
 
@@ -139,6 +142,16 @@ class HistoryStore:
             return
         self._run("UPDATE history SET status = ?, duration = ? WHERE id = ?",
                   (status, duration, entry_id))
+
+    def delete(self, cmd: str) -> int:
+        """Remove every run of *cmd* (Ctrl+R's delete).  Returns how many
+        rows went; 0 when none matched or the database refused."""
+        with self._lock:
+            try:
+                return self._db.execute("DELETE FROM history WHERE cmd = ?",
+                                        (cmd,)).rowcount
+            except sqlite3.Error:
+                return 0
 
     # ── Reading ─────────────────────────────────────────────────────────
 

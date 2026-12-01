@@ -42,6 +42,7 @@ one namespace, the shape XeFM's `KEY_BINDINGS` uses:
 |---|---|---|
 | `prompt.*` | the line editor | `prompt.history_search`, `prompt.kill_line` |
 | `picker.*` | every inline picker (TAB, Ctrl+R, `ctx.choose`, the switcher) | `picker.next`, `picker.cancel` |
+| `history.*` | the Ctrl+R history list, checked before `picker.*` | `history.delete` |
 | `switcher.*` | the Ctrl+] context switcher, checked before `picker.*` | `switcher.new` |
 
 The built-in names follow readline's where one exists.

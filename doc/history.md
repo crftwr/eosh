@@ -36,6 +36,16 @@ of the query, Enter on "(no matches)" — leaves the line as the query was left.
 Only Ctrl+C puts back the line as it was before Ctrl+R. A line too long to
 seed the query is never touched, so Esc returns it unchanged.
 
+**Deleting a line.** In the Ctrl+R list, Ctrl+D (or Shift+Delete) deletes
+the highlighted line — a password typed at the prompt by mistake, say — and
+the list stays open on the row below it. Every run of that line goes from
+`history.db`, so it is gone from the ghost, Ctrl+R and `history`, and from
+the Up/Down lists of every context in this process. The key is
+`history.delete` ([keys.md](keys.md)); the status bar shows it.
+
+The database runs with `PRAGMA secure_delete`, so the deleted text is
+overwritten in the file rather than left in a free page.
+
 TAB is ordinary completion again. Past lines are no longer mixed into the
 picker.
 
