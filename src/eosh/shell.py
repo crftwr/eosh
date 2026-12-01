@@ -344,6 +344,7 @@ class Shell(ContextSwitcher):
             get_arg_info=self._get_arg_info,
             local_history_fn=self._current_context_history,
             suggest_fn=self._suggest,
+            forget_fn=self._forget_history_line,
         )
 
         self._command_completer = CommandNameCompleter(self.registry)
@@ -366,6 +367,12 @@ class Shell(ContextSwitcher):
         """Add *line* to the shared history and the context's Up/Down list."""
         self._line_editor.add_to_history(line)
         return self._history.add(line, ctx=self.context_manager.current_name)
+
+    def _forget_history_line(self, cmd: str) -> None:
+        """Drop *cmd* from every context's Up/Down list (Ctrl+R's delete has
+        already removed it from the store)."""
+        for ctx in self.context_manager.contexts.values():
+            ctx.history[:] = [c for c in ctx.history if c.strip() != cmd]
 
     def _current_context_history(self) -> list[str]:
         """Return the current context's per-session Up/Down history list.

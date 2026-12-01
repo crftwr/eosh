@@ -132,7 +132,7 @@ The picker also shows a small **preview pane** below the list — the last few b
 While the picker is open, three action keys mutate the context list in place and re-open the picker:
 
 - `Ctrl+N` — create a new context. Opens an inline prompt for the name and creates the context inheriting the current context's variables (same effect as the old `+ new context` row).
-- `Ctrl+D` — delete the highlighted context (including the current one — when the current context is deleted, the most recently used remaining one becomes current). Refused when the highlighted context has a live process or is the only remaining context.
+- `Ctrl+D` (or `Shift+Delete`) — delete the highlighted context (including the current one — when the current context is deleted, the most recently used remaining one becomes current). Refused when the highlighted context has a live process or is the only remaining context.
 - `Ctrl+R` — rename the highlighted context. Opens an inline prompt pre-filled with the current name.
 
 `Ctrl+N` overrides the picker's default Ctrl+N → "down" alias for the duration of the context-switch picker; the down arrow still works for navigation.

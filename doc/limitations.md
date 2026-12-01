@@ -304,6 +304,12 @@ re-render it on `activate()`.
   is also drawn only with the caret at the end of the line.
 - **Ctrl+R starts empty when the line is too long to fit on the prompt row**
   next to the prompt.
+- **A line deleted with Ctrl+R stays in other running eosh processes' Up/Down
+  lists** until they restart. Each process loads its list from the database
+  at startup and keeps it in memory. The database row itself is gone for
+  every process at once. Copies the line left elsewhere, such as the old
+  contents of an unlinked journal still on disk, or a terminal's scrollback,
+  are out of reach too.
 
 ## Key bindings
 

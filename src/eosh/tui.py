@@ -202,6 +202,11 @@ class InlinePicker(Generic[T]):
     (Right / Ctrl-F / Ctrl-E / End, as at the prompt) then chooses that row;
     with no ghost shown it does nothing.  The caller passes it only when the
     caret is at the end of the line — a ghost there overwrites nothing.
+
+    ``delete_fn(item)`` runs on a key in ``delete_keys`` with a row
+    highlighted, and the picker stays open: the list is re-filtered through
+    ``refresh_fn`` (whose source the caller has updated) and the highlight
+    stays on the row that took the deleted one's place (Ctrl+R's delete).
     """
 
     def __init__(
@@ -229,8 +234,12 @@ class InlinePicker(Generic[T]):
         key_source: Callable[[float], bytes] | None = None,
         typed: str = "",
         ghost_fn: Callable[[T, str], str | None] | None = None,
+        delete_keys: Sequence[bytes] = (),
+        delete_fn: Callable[[T], None] | None = None,
     ):
         self._items = items
+        self._delete_keys = frozenset(delete_keys) if delete_fn is not None else frozenset()
+        self._delete_fn = delete_fn
         self._ghost_fn = ghost_fn
         self._ghost_shown = False   # a ghost is on the prompt row (cleanup erases it)
         self._key_source = key_source
@@ -314,6 +323,10 @@ class InlinePicker(Generic[T]):
                 # linger past the action that produced it.
                 if self._transient_status and self._status_label:
                     self._status_label = ""
+                if key_bytes in self._delete_keys:
+                    if self._delete_current():
+                        break
+                    continue
                 if key_bytes in self._key_actions:
                     self.action = self._key_actions[key_bytes]
                     result = self._current()
@@ -635,6 +648,32 @@ class InlinePicker(Generic[T]):
             prefix += f"\0338{up}\033[{caret_col + 1}G\033[K"
             self._ghost_shown = False
         sys.stdout.write(f"{prefix}\0338\033[J")
+
+    def _delete_current(self) -> bool:
+        """Delete the highlighted row in place.  Returns True when the picker
+        should close (nothing left and no placeholder to show)."""
+        item = self._current()
+        if item is None:
+            return False
+        self._delete_fn(item)
+        if self._refresh_fn is not None:
+            self._items = list(self._refresh_fn(self._typed)[0])
+        else:
+            self._items = [i for i in self._items if i is not item]
+        if not self._items and not self._empty_placeholder:
+            self.closed_empty = True
+            return True
+        # The row below moves up into the deleted one's place; past the end,
+        # the new last row.
+        self._selected = min(self._selected, len(self._items) - 1)
+        if self._selected >= 0:
+            self._offset = max(0, min(self._offset, len(self._items) - self._height))
+            if self._selected < self._offset:
+                self._offset = self._selected
+        else:
+            self._offset = 0
+        self._render()
+        return False
 
     # ── char input ──────────────────────────────────────────────────────────
 

@@ -41,7 +41,7 @@ from typing import Callable, Iterable
 from .user_errors import config_warning
 
 #: The surfaces, in the order ``help keys`` lists them.
-CONTEXTS = ("prompt", "picker", "switcher")
+CONTEXTS = ("prompt", "picker", "history", "switcher")
 
 
 @dataclass(frozen=True)
@@ -110,9 +110,13 @@ _builtin("picker.next", ["Down", "Ctrl-N"], "highlight the row below")
 _builtin("picker.complete", ["Tab"], "type the candidates' shared prefix")
 _builtin("picker.backward_delete_char", ["Backspace"], "erase one typed character")
 
+# Ctrl+R's list is a picker: these are checked first, then picker.*.
+_builtin("history.delete", ["Ctrl-D", "Shift-Delete"],
+         "delete the highlighted line from the history (every run of it)")
+
 # The context switcher is a picker: these are checked first, then picker.*.
 _builtin("switcher.new", ["Ctrl-N"], "create a context")
-_builtin("switcher.delete", ["Ctrl-D"], "delete the highlighted context")
+_builtin("switcher.delete", ["Ctrl-D", "Shift-Delete"], "delete the highlighted context")
 _builtin("switcher.rename", ["Ctrl-R"], "rename the highlighted context")
 
 

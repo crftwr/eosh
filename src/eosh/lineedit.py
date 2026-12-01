@@ -163,6 +163,7 @@ class LineEditor:
         get_arg_info: GetArgInfoFn | None = None,
         local_history_fn: Callable[[], list[str]] | None = None,
         suggest_fn: Callable[[str], str | None] | None = None,
+        forget_fn: Callable[[str], None] | None = None,
     ):
         # The shared store: what Ctrl+R searches.
         self._history = history
@@ -172,6 +173,9 @@ class LineEditor:
         self._local_history_fn = local_history_fn
         # Ghost suggestion: given the buffer, a past line that extends it.
         self._suggest_fn = suggest_fn
+        # Ctrl+R's delete: drop a line from every Up/Down list this process
+        # holds (the shell's contexts); without it, only the current one's.
+        self._forget_fn = forget_fn
         self._ghost: str | None = None     # the full suggested line, when one is shown
         self._ghost_enabled = True         # off for continuation prompts and on submit
         self._get_completions = get_completions
@@ -1156,6 +1160,11 @@ class LineEditor:
         def refresh(typed: str) -> tuple[list[HistoryEntry], int]:
             return matching(typed), caret_col
 
+        def delete(entry: HistoryEntry) -> None:
+            self._history.delete(entry.cmd)
+            entries[:] = [e for e in entries if e.cmd != entry.cmd]
+            self._forget(entry.cmd)
+
         now = time.time()
         picker = InlinePicker(
             matching(seed),
@@ -1167,12 +1176,17 @@ class LineEditor:
             rows_above=1,
             refresh_fn=refresh,
             value_fn=None,  # disable tab-complete inside the search picker
-            status_label="history search",
+            # The label takes the whole bar (hints show only without one),
+            # so the delete key's hint rides on it.
+            status_label="  ".join(filter(None, (
+                "history search", keys.hint("history.delete", "delete")))),
             # A keyword that matches nothing must not tear the search down —
             # the next keystroke is usually a Backspace fixing a typo, and
             # closing here would throw the whole query away.
             empty_placeholder="(no matches)",
             typed=seed,
+            delete_keys=keys.sequences("history.delete"),
+            delete_fn=delete,
         )
         with self._picker_session():
             selected = picker.run()
@@ -1195,6 +1209,16 @@ class LineEditor:
         else:
             self._buf = saved_buf
             self._cursor = saved_cursor
+
+    def _forget(self, cmd: str) -> None:
+        """Drop *cmd* from the Up/Down lists, so a deleted line can't come
+        back with Up."""
+        if self._forget_fn is not None:
+            self._forget_fn(cmd)
+        elif self._local_history_fn is not None:
+            local = self._local_history_fn()
+            local[:] = [c for c in local if c.strip() != cmd]
+        self._hist_idx = 0
 
     def _apply(self, completion: Completion) -> None:
         self._buf, self._cursor = self._applied(completion, self._buf, self._cursor)

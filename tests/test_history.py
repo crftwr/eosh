@@ -341,3 +341,62 @@ def test_history_command_lists_and_filters(sh, tmp_path, capsys):
     assert len(out) == 1 and out[0].endswith("  1  /elsewhere  docker run web")
     sh.registry.get("history").invoke(["--here"])
     assert capsys.readouterr().out.strip().endswith("docker ps")
+
+
+# ── Ctrl+R's delete ────────────────────────────────────────────────────────
+
+def test_delete_removes_every_run_of_the_line(store):
+    for cmd in ["mysql -p hunter2", "ls", "mysql -p hunter2"]:
+        store.add(cmd, cwd="/r")
+    assert store.delete("mysql -p hunter2") == 2
+    assert [e.cmd for e in store.distinct()] == ["ls"]
+    assert store.suggest("mysql", "/r") is None
+
+
+def test_a_deleted_line_is_overwritten_in_the_file(tmp_path):
+    path = tmp_path / "history.db"
+    s = HistoryStore(path)
+    s.add("export TOKEN=sekrit-value-123", cwd="/r")
+    s.delete("export TOKEN=sekrit-value-123")
+    s.close()
+    assert b"sekrit-value-123" not in path.read_bytes()
+
+
+def test_ctrl_d_in_ctrl_r_deletes_the_highlighted_line(monkeypatch, capsys):
+    import eosh.tui as tui
+
+    store = HistoryStore(None)
+    for cmd in ["git status", "pass1234", "git log"]:
+        store.add(cmd, cwd="/r")
+    local = ["git status", "pass1234", "git log"]
+    # Down to "pass1234" (the list is newest first), delete it, then Esc.
+    keys = iter([b"\x0e", b"\x04", b"\x1b"])
+    real = tui.InlinePicker
+    seen = {}
+
+    def picker(items, **kw):
+        p = real(items, key_source=lambda t: next(keys), **kw)
+        seen["picker"] = p
+        return p
+
+    monkeypatch.setattr(tui, "InlinePicker", picker)
+    monkeypatch.setattr(tui.terminal, "terminal_size", lambda: (80, 24))
+    monkeypatch.setattr(tui.os, "get_terminal_size", lambda *a: os.terminal_size((80, 24)))
+    monkeypatch.setattr(tui.sys, "stdin", type("In", (), {"fileno": lambda s: 0})())
+    ed = _editor(history=store)
+    ed._local_history_fn = lambda: local
+    ed._history_search()
+    assert [e.cmd for e in store.distinct()] == ["git log", "git status"]
+    assert local == ["git status", "git log"]
+    p = seen["picker"]
+    assert [e.cmd for e in p._items] == ["git log", "git status"]
+    assert p._selected == 1                       # the next row took its place
+    assert ed._buf == ""                          # Esc: the line is untouched
+    out = capsys.readouterr().out
+    assert "^D delete" in out
+
+
+def test_delete_clears_every_context_up_down_list(sh):
+    sh.context_manager.current().history[:] = ["a", "secret", "b"]
+    sh._forget_history_line("secret")
+    assert sh.context_manager.current().history == ["a", "b"]

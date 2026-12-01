@@ -150,7 +150,7 @@ Press `Ctrl+]` at the shell prompt (or while a process is running) to open a TUI
 - Arrow keys or `Ctrl+P` to navigate
 - **Enter** to switch to the selected context
 - **Esc** / `Ctrl+C` to cancel
-- `Ctrl+N` creates a new context, `Ctrl+D` deletes the highlighted one, `Ctrl+R` renames it
+- `Ctrl+N` creates a new context, `Ctrl+D` (or `Shift+Delete`) deletes the highlighted one, `Ctrl+R` renames it
 
 If the target context has a running process, switching to it resumes that process immediately. The original process keeps running in the background — visible as `[bg:1]` in the prompt.
 
